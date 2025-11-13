@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>EV Wireless Charging Simulation - Realistic Slow Mode</title>
+<style>
+  body {
+    margin: 0;
+    background: #111;
+    color: white;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+  }
+
+  /* ROAD */
+  .road {
+    position: relative;
+    width: 100%;
+    height: 220px;
+    background: linear-gradient(#555 50%, #333 50%);
+    border-top: 8px solid #222;
+    border-bottom: 8px solid #222;
+    top: 60vh;
+    overflow: hidden;
+  }
+
+  /* COPPER WIRE */
+  .copper-wire {
+    position: absolute;
+    bottom: 15px;
+    width: 100%;
+    height: 12px;
+    background: linear-gradient(90deg, #b87333, #d97a2d);
+    box-shadow: 0 0 25px rgba(255, 140, 0, 0.8);
+  }
+
+  /* SVG EMF FIELD */
+  svg {
+    position: absolute;
+    bottom: 25px;
+    width: 100%;
+    height: 130px;
+    overflow: visible;
+  }
+
+  .emf-path {
+    fill: none;
+    stroke: rgba(0, 255, 255, 0.6);
+    stroke-width: 2;
+    stroke-linecap: round;
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.4; transform: scaleY(0.9); }
+    50% { opacity: 1; transform: scaleY(1.1); }
+  }
+
+  /* CAR */
+  .car {
+    position: absolute;
+    top: 50px;
+    left: -120px;
+    width: 120px;
+    height: 60px;
+    background: #00bcd4;
+    border-radius: 15px;
+    box-shadow: 0 0 20px cyan;
+    animation: drive 25s linear infinite; /* slower car */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  @keyframes drive {
+    0% { left: -150px; }
+    100% { left: 100vw; }
+  }
+
+  /* WHEELS */
+  .wheel {
+    position: absolute;
+    bottom: -12px;
+    width: 25px;
+    height: 25px;
+    background: #111;
+    border-radius: 50%;
+    border: 2px solid #444;
+  }
+
+  .wheel.front { left: 15px; }
+  .wheel.back { right: 15px; }
+
+  /* STATUS DISPLAY */
+  .charging-status {
+    text-align: center;
+    color: white;
+    margin-top: 10px;
+    font-size: 1.5em;
+  }
+
+  .charging {
+    color: lime;
+    text-shadow: 0 0 15px lime;
+  }
+
+  /* PANEL STYLES */
+  .panel {
+    position: fixed;
+    background: rgba(40, 40, 40, 0.85);
+    border: 2px solid #00bcd4;
+    border-radius: 12px;
+    padding: 15px 20px;
+    width: 250px;
+    box-shadow: 0 0 15px rgba(0,255,255,0.3);
+  }
+
+  .panel h3 {
+    text-align: center;
+    margin-bottom: 10px;
+    color: cyan;
+  }
+
+  .panel label {
+    display: block;
+    margin-top: 10px;
+  }
+
+  input[type="range"], input[type="number"] {
+    width: 100%;
+  }
+
+  #panel-left { left: 20px; top: 40px; }
+  #panel-right { right: 20px; top: 40px; }
+</style>
+</head>
+<body>
+  <div class="road">
+    <!-- EMF FIELD OVALS -->
+    <svg id="emfField">
+      <path class="emf-path" d="M 50 100 Q 100 20 150 100" />
+      <path class="emf-path" d="M 150 100 Q 200 20 250 100" />
+      <path class="emf-path" d="M 250 100 Q 300 20 350 100" />
+      <path class="emf-path" d="M 350 100 Q 400 20 450 100" />
+      <path class="emf-path" d="M 450 100 Q 500 20 550 100" />
+      <path class="emf-path" d="M 550 100 Q 600 20 650 100" />
+      <path class="emf-path" d="M 650 100 Q 700 20 750 100" />
+      <path class="emf-path" d="M 750 100 Q 800 20 850 100" />
+      <path class="emf-path" d="M 850 100 Q 900 20 950 100" />
+    </svg>
+
+    <div class="copper-wire"></div>
+
+    <div class="car" id="car">
+      <span id="battery">🔋 60%</span>
+      <div class="wheel front"></div>
+      <div class="wheel back"></div>
+    </div>
+  </div>
+
+  <div class="charging-status" id="status">Car not charging ⚡</div>
+
+  <!-- LEFT PANEL: DISPLAY -->
+  <div class="panel" id="panel-left">
+    <h3>Live Data</h3>
+    <p><b>Battery:</b> <span id="batteryLevel">60%</span></p>
+    <p><b>Time Left:</b> <span id="timeLeft">10.0 sec</span></p>
+    <p><b>Field Strength:</b> <span id="fieldValue">5</span></p>
+  </div>
+
+  <!-- RIGHT PANEL: CONTROLS -->
+  <div class="panel" id="panel-right">
+    <h3>Manual Controls</h3>
+
+    <label for="batteryControl">Battery Level:</label>
+    <input type="range" id="batteryControl" min="0" max="100" value="60">
+    <span id="batteryVal">60%</span>
+
+    <label for="fieldStrength">Field Strength:</label>
+    <input type="range" id="fieldStrength" min="1" max="10" value="5">
+    <span id="fieldStrengthVal">5</span>
+
+    <label for="timeControl">Simulate Time (sec):</label>
+    <input type="number" id="timeControl" min="1" max="60" value="10">
+  </div>
+
+  <script>
+    const car = document.getElementById('car');
+    const emf = document.getElementById('emfField');
+    const status = document.getElementById('status');
+    const batteryDisplay = document.getElementById('battery');
+    const batteryLevelDisplay = document.getElementById('batteryLevel');
+    const timeLeftDisplay = document.getElementById('timeLeft');
+    const fieldValueDisplay = document.getElementById('fieldValue');
+
+    const batteryControl = document.getElementById('batteryControl');
+    const batteryVal = document.getElementById('batteryVal');
+    const fieldStrengthSlider = document.getElementById('fieldStrength');
+    const fieldStrengthVal = document.getElementById('fieldStrengthVal');
+    const timeControl = document.getElementById('timeControl');
+
+    let battery = 60;
+    let fieldStrength = 5;
+    const baseChargeRate = 0.02; // slower charging
+
+    // Manual control listeners
+    batteryControl.oninput = () => {
+      battery = parseInt(batteryControl.value);
+      batteryVal.textContent = battery + "%";
+    };
+
+    fieldStrengthSlider.oninput = () => {
+      fieldStrength = parseInt(fieldStrengthSlider.value);
+      fieldStrengthVal.textContent = fieldStrength;
+    };
+
+    timeControl.oninput = () => {
+      timeLeftDisplay.textContent = timeControl.value + " sec";
+    };
+
+    function checkCharging() {
+      const carRect = car.getBoundingClientRect();
+      const emfRect = emf.getBoundingClientRect();
+
+      const overlap = !(carRect.right < emfRect.left || 
+                        carRect.left > emfRect.right || 
+                        carRect.bottom < emfRect.top || 
+                        carRect.top > emfRect.bottom);
+
+      if (overlap) {
+        status.innerHTML = "🔋 Car Charging...";
+        status.classList.add("charging");
+        car.style.boxShadow = "0 0 40px lime";
+
+        if (battery < 100) {
+          battery += baseChargeRate * fieldStrength;
+          if (battery > 100) battery = 100;
+        }
+      } else {
+        status.innerHTML = "Car not charging ⚡";
+        status.classList.remove("charging");
+        car.style.boxShadow = "0 0 20px cyan";
+      }
+
+      // Update displays
+      batteryDisplay.textContent = `🔋 ${battery.toFixed(0)}%`;
+      batteryLevelDisplay.textContent = `${battery.toFixed(0)}%`;
+      batteryControl.value = battery.toFixed(0);
+
+      const remaining = 100 - battery;
+      const timeLeft = (remaining / (baseChargeRate * fieldStrength) / 10).toFixed(1);
+      timeLeftDisplay.textContent = battery >= 100 ? "Fully Charged ✅" : `${timeLeft} sec`;
+      fieldValueDisplay.textContent = fieldStrength;
+    }
+
+    setInterval(checkCharging, 200);
+  </script>
+</body>
+</html>
+
+
